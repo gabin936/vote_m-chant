@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Élection des Grands Méchants</title>
+  <style>
+    :root {
+      --bg: #0d0f17;
+      --card: #171b29;
+      --card-hover: #20263a;
+      --accent: #e63946;
+      --accent-hover: #ff4d5a;
+      --gold: #f4a261;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #2a3147;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at top, #1b2036 0%, var(--bg) 70%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 60px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 760px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    header h1 {
+      font-size: 2rem;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, #fff, var(--gold));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    .villains-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 18px;
+      margin-bottom: 36px;
+    }
+
+    .villain-card {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 14px;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .villain-card:hover {
+      transform: translateY(-5px);
+      border-color: var(--accent);
+      background: var(--card-hover);
+    }
+
+    .villain-avatar {
+      width: 92px;
+      height: 92px;
+      border-radius: 50%;
+      background: #0b0d14;
+      border: 2px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+    }
+
+    .villain-card:hover .villain-avatar {
+      border-color: var(--gold);
+    }
+
+    .villain-name {
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .villain-universe {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .panel {
+      display: none;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px 22px;
+      animation: fadeIn 0.25s ease;
+    }
+
+    .panel.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 22px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .panel-header .villain-avatar {
+      width: 68px;
+      height: 68px;
+      flex-shrink: 0;
+    }
+
+    .form-group {
+      margin-bottom: 18px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: #e2e8f0;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 13px 15px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0d101a;
+      color: #fff;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--gold);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 20px;
+      border-radius: 10px;
+      border: none;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s, opacity 0.2s;
+      width: 100%;
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+
+    .btn-secondary {
+      background: #273049;
+      color: #fff;
+      margin-top: 10px;
+    }
+    .btn-secondary:hover { background: #333e5e; }
+
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      margin-top: 12px;
+    }
+    .btn-outline:hover {
+      border-color: #fff;
+      color: #fff;
+    }
+
+    .btn-results {
+      background: linear-gradient(135deg, #d97706, #b45309);
+      color: #fff;
+      font-size: 1.05rem;
+      padding: 15px;
+      box-shadow: 0 4px 15px rgba(217, 119, 6, 0.3);
+    }
+    .btn-results:hover {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+    }
+
+    .alert {
+      padding: 12px 15px;
+      border-radius: 10px;
+      margin-bottom: 18px;
+      font-size: 0.93rem;
+      display: none;
+    }
+    .alert.success {
+      display: block;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid #10b981;
+      color: #6ee7b7;
+    }
+    .alert.error {
+      display: block;
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid #ef4444;
+      color: #fca5a5;
+    }
+    .alert.info {
+      display: block;
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid #f59e0b;
+      color: #fcd34d;
+    }
+
+    .result-card {
+      background: #10131e;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .result-info {
+      flex: 1;
+    }
+
+    .result-villain {
+      font-size: 0.9rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .result-winner {
+      font-size: 1.3rem;
+      font-weight: 800;
+      color: var(--gold);
+      margin: 4px 0;
+    }
+
+    .result-details {
+      font-size: 0.85rem;
+      color: #cbd5e1;
+    }
+
+    .badge-mode {
+      display: inline-block;
+      background: rgba(244, 162, 97, 0.18);
+      color: var(--gold);
+      border: 1px solid var(--gold);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <h1>Qui incarne le mieux chaque méchant ?</h1>
+      <p>Clique sur la tête d'un méchant pour voter pour un invité</p>
+    </header>
+
+    <!-- VUE 1 : ACCUEIL -->
+    <div id="view-home">
+      <div class="villains-grid" id="villains-list"></div>
+
+      <button class="btn btn-results" onclick="openResults()">
+        🏆 Voir les votes
+      </button>
+    </div>
+
+    <!-- VUE 2 : FORMULAIRE DE VOTE -->
+    <div id="view-vote" class="panel">
+      <div class="panel-header">
+        <div class="villain-avatar" id="vote-avatar"></div>
+        <div>
+          <h2 id="vote-title">Voter pour...</h2>
+          <p id="vote-subtitle" style="color: var(--muted); font-size: 0.9rem;"></p>
+        </div>
+      </div>
+
+      <div id="mode-indicator" style="display:none;">
+        <span class="badge-mode">🔄 Mode modification de vote activé</span>
+      </div>
+
+      <div id="vote-alert" class="alert"></div>
+
+      <form id="vote-form" onsubmit="submitVote(event)">
+        <div class="form-group">
+          <label for="voter-name">1. Ton prénom (qui vote ?) :</label>
+          <input type="text" id="voter-name" placeholder="Ex : Gabin" required autocomplete="off" />
+        </div>
+
+        <div class="form-group">
+          <label for="candidate-name" id="candidate-label">2. Pour qui veux-tu voter ?</label>
+          <input type="text" id="candidate-name" placeholder="Ex : Lucas" required autocomplete="off" />
+        </div>
+
+        <button type="submit" class="btn btn-primary" id="submit-btn">
+          ✅ Valider mon vote
+        </button>
+      </form>
+
+      <button type="button" class="btn btn-secondary" id="toggle-change-btn" onclick="enableChangeMode()">
+        🔄 Je veux changer mon vote
+      </button>
+
+      <button type="button" class="btn btn-outline" onclick="goHome()">
+        ← Retour aux méchants
+      </button>
+    </div>
+
+    <!-- VUE 3 : RÉSULTATS -->
+    <div id="view-results" class="panel">
+      <div class="panel-header">
+        <div>
+          <h2>🏆 Résultats des votes en direct</h2>
+          <p style="color: var(--muted); font-size: 0.9rem;">La personne en tête pour chaque méchant</p>
+        </div>
+      </div>
+
+      <div id="results-container"></div>
+
+      <button type="button" class="btn btn-results" style="margin-bottom: 8px;" onclick="openResults()">
+        🔄 Actualiser les scores
+      </button>
+
+      <button type="button" class="btn btn-outline" onclick="goHome()">
+        ← Retour à l'accueil
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const FIREBASE_URL = "https://vote-soiree-default-rtdb.europe-west1.firebasedatabase.app";
+
+    const VILLAINS = [
+      {
+        id: 'vador',
+        name: 'Dark Vador',
+        universe: 'Star Wars',
+        svg: `<svg viewBox="0 0 100 100" width="100%" height="100%">
+                <path d="M50 10 C26 10 18 32 15 68 L10 82 L32 86 L50 82 L68 86 L90 82 L85 68 C82 32 74 10 50 10 Z" fill="#272b38" stroke="#94a3b8" stroke-width="3"/>
+                <ellipse cx="37" cy="48" rx="9" ry="7" fill="#090b10" stroke="#e63946" stroke-width="2"/>
+                <ellipse cx="63" cy="48" rx="9" ry="7" fill="#090b10" stroke="#e63946" stroke-width="2"/>
+                <polygon points="50,56 36,76 64,76" fill="#11131a" stroke="#64748b" stroke-width="2"/>
+                <line x1="43" y1="64" x2="43" y2="75" stroke="#94a3b8" stroke-width="2"/>
+                <line x1="50" y1="61" x2="50" y2="75" stroke="#94a3b8" stroke-width="2"/>
+                <line x1="57" y1="64" x2="57" y2="75" stroke="#94a3b8" stroke-width="2"/>
+              </svg>`
+      },
+      {
+        id: 'nightking',
+        name: 'Le Roi de la Nuit',
+        universe: 'Game of Thrones',
+        svg: `<svg viewBox="0 0 100 100" width="100%" height="100%">
+                <polygon points="50,8 42,24 30,16 32,32 22,28 28,45 28,72 50,88 72,72 72,45 78,28 68,32 70,16 58,24" fill="#38bdf8" fill-opacity="0.25" stroke="#7dd3fc" stroke-width="3"/>
+                <ellipse cx="39" cy="52" rx="7" ry="4" fill="#00f0ff"/>
+                <ellipse cx="61" cy="52" rx="7" ry="4" fill="#00f0ff"/>
+                <path d="M40 72 Q50 68 60 72" stroke="#7dd3fc" stroke-width="2.5" fill="none"/>
+              </svg>`
+      },
+      {
+        id: 'voldemort',
+        name: 'Voldemort',
+        universe: 'Harry Potter',
+        svg: `<svg viewBox="0 0 100 100" width="100%" height="100%">
+                <ellipse cx="50" cy="50" rx="28" ry="36" fill="#cbd5e1" stroke="#64748b" stroke-width="3"/>
+                <circle cx="38" cy="44" r="6" fill="#991b1b"/>
+                <circle cx="62" cy="44" r="6" fill="#991b1b"/>
+                <line x1="46" y1="54" x2="44" y2="61" stroke="#334155" stroke-width="3" stroke-linecap="round"/>
+                <line x1="54" y1="54" x2="56" y2="61" stroke="#334155" stroke-width="3" stroke-linecap="round"/>
+                <path d="M37 72 Q50 67 63 72" stroke="#334155" stroke-width="3" fill="none"/>
+              </svg>`
+      },
+      {
+        id: 'davyjones',
+        name: 'Davy Jones',
+        universe: 'Pirates des Caraïbes',
+        svg: `<svg viewBox="0 0 100 100" width="100%" height="100%">
+                <path d="M18 36 Q50 10 82 36 L74 44 L26 44 Z" fill="#1e3a3a" stroke="#5eead4" stroke-width="2.5"/>
+                <circle cx="50" cy="52" r="22" fill="#2dd4bf" fill-opacity="0.3" stroke="#5eead4" stroke-width="2.5"/>
+                <circle cx="42" cy="48" r="4" fill="#fef08a"/>
+                <circle cx="58" cy="48" r="4" fill="#fef08a"/>
+                <path d="M34 62 Q28 78 36 90 M44 64 Q42 82 46 92 M56 64 Q58 82 54 92 M66 62 Q72 78 64 90" stroke="#2dd4bf" stroke-width="4" stroke-linecap="round" fill="none"/>
+              </svg>`
+      },
+      {
+        id: 'joker',
+        name: 'Le Joker',
+        universe: 'Gotham / DC',
+        svg: `<svg viewBox="0 0 100 100" width="100%" height="100%">
+                <path d="M24 38 C20 18 40 12 50 20 C60 12 80 18 76 38" fill="#16a34a" stroke="#4ade80" stroke-width="2.5"/>
+                <ellipse cx="50" cy="54" rx="25" ry="31" fill="#f8fafc" stroke="#94a3b8" stroke-width="2.5"/>
+                <polygon points="39,40 33,48 45,48" fill="#2563eb"/>
+                <polygon points="61,40 55,48 67,48" fill="#2563eb"/>
+                <path d="M31 62 Q50 82 69 62 Q50 72 31 62 Z" fill="#dc2626" stroke="#dc2626" stroke-width="3"/>
+              </svg>`
+      }
+    ];
+
+    let currentVillain = null;
+    let isChangeMode = false;
+
+    function normalizeName(str) {
+      return str.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[.#$\[\]\/]/g, "_");
+    }
+
+    function formatDisplay(str) {
+      const clean = str.trim();
+      return clean.charAt(0).toUpperCase() + clean.slice(1);
+    }
+
+    async function fetchAllVotes() {
+      const res = await fetch(`${FIREBASE_URL}/votes.json`);
+      if (!res.ok) throw new Error("Erreur de connexion à la base de données.");
+      return (await res.json()) || {};
+    }
+
+    async function fetchSingleVote(villainId, voterKey) {
+      const res = await fetch(`${FIREBASE_URL}/votes/${villainId}/${voterKey}.json`);
+      if (!res.ok) throw new Error("Erreur réseau.");
+      return await res.json();
+    }
+
+    async function saveSingleVote(villainId, voterKey, payload) {
+      const res = await fetch(`${FIREBASE_URL}/votes/${villainId}/${voterKey}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error("Impossible d'enregistrer le vote.");
+    }
+
+    function renderHome() {
+      const grid = document.getElementById('villains-list');
+      grid.innerHTML = '';
+      VILLAINS.forEach(v => {
+        const card = document.createElement('div');
+        card.className = 'villain-card';
+        card.onclick = () => openVote(v.id);
+        card.innerHTML = `
+          <div class="villain-avatar">${v.svg}</div>
+          <div class="villain-name">${v.name}</div>
+          <div class="villain-universe">${v.universe}</div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function showView(viewId) {
+      document.getElementById('view-home').style.display = viewId === 'view-home' ? 'block' : 'none';
+      document.getElementById('view-vote').classList.toggle('active', viewId === 'view-vote');
+      document.getElementById('view-results').classList.toggle('active', viewId === 'view-results');
+    }
+
+    function goHome() {
+      showView('view-home');
+    }
+
+    function openVote(villainId) {
+      currentVillain = VILLAINS.find(v => v.id === villainId);
+      isChangeMode = false;
+
+      document.getElementById('vote-avatar').innerHTML = currentVillain.svg;
+      document.getElementById('vote-title').textContent = currentVillain.name;
+      document.getElementById('vote-subtitle').textContent = `Qui mérite le titre de ${currentVillain.name} ?`;
+      document.getElementById('voter-name').value = '';
+      document.getElementById('candidate-name').value = '';
+      document.getElementById('candidate-label').textContent = '2. Pour qui veux-tu voter ?';
+      document.getElementById('submit-btn').textContent = '✅ Valider mon vote';
+      document.getElementById('mode-indicator').style.display = 'none';
+      document.getElementById('toggle-change-btn').style.display = 'inline-flex';
+      hideAlert();
+
+      showView('view-vote');
+    }
+
+    function enableChangeMode() {
+      isChangeMode = true;
+      document.getElementById('mode-indicator').style.display = 'block';
+      document.getElementById('candidate-label').textContent = '2. Nouveau nom pour qui tu veux voter (remplacera l’ancien) :';
+      document.getElementById('submit-btn').textContent = '🔄 Remplacer mon ancien vote';
+      document.getElementById('toggle-change-btn').style.display = 'none';
+      showAlert('Entre ton prénom exact et le nouveau nom choisi pour remplacer ton vote précédent.', 'info');
+    }
+
+    function showAlert(msg, type) {
+      const el = document.getElementById('vote-alert');
+      el.textContent = msg;
+      el.className = `alert ${type}`;
+    }
+
+    function hideAlert() {
+      const el = document.getElementById('vote-alert');
+      el.className = 'alert';
+      el.textContent = '';
+    }
+
+    async function submitVote(e) {
+      e.preventDefault();
+      const submitBtn = document.getElementById('submit-btn');
+      const voterRaw = document.getElementById('voter-name').value;
+      const candidateRaw = document.getElementById('candidate-name').value;
+
+      const voterKey = normalizeName(voterRaw);
+      const candidateDisplay = formatDisplay(candidateRaw);
+      const voterDisplay = formatDisplay(voterRaw);
+
+      if (!voterKey || !normalizeName(candidateRaw)) {
+        showAlert('Merci de remplir les deux champs.', 'error');
+        return;
+      }
+
+      submitBtn.disabled = true;
+      const originalBtnText = submitBtn.textContent;
+      submitBtn.textContent = '⏳ Enregistrement...';
+
+      try {
+        const existingVote = await fetchSingleVote(currentVillain.id, voterKey);
+
+        if (isChangeMode) {
+          if (!existingVote) {
+            showAlert(`Aucun vote précédent trouvé au nom de "${voterDisplay}" pour ${currentVillain.name}.`, 'error');
+          } else {
+            const oldCandidate = existingVote.candidateDisplay;
+            await saveSingleVote(currentVillain.id, voterKey, { voterDisplay, candidateDisplay });
+            showAlert(`Vote modifié ! Ton ancien vote (${oldCandidate}) a été supprimé et remplacé par ${candidateDisplay}.`, 'success');
+            document.getElementById('candidate-name').value = '';
+          }
+        } else {
+          if (existingVote) {
+            showAlert(`Tu as déjà voté pour "${existingVote.candidateDisplay}". Clique sur "Je veux changer mon vote" ci-dessous si tu veux le modifier.`, 'error');
+          } else {
+            await saveSingleVote(currentVillain.id, voterKey, { voterDisplay, candidateDisplay });
+            showAlert(`Merci ${voterDisplay} ! Ton vote pour ${candidateDisplay} a bien été enregistré.`, 'success');
+            document.getElementById('candidate-name').value = '';
+          }
+        }
+      } catch (err) {
+        showAlert("Erreur réseau : vérifie ta connexion internet ou les règles Firebase.", 'error');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalBtnText;
+      }
+    }
+
+    async function openResults() {
+      showView('view-results');
+      const container = document.getElementById('results-container');
+      container.innerHTML = '<p style="text-align:center; color: var(--muted); padding: 20px;">⏳ Chargement des votes en direct...</p>';
+
+      try {
+        const allVotes = await fetchAllVotes();
+        container.innerHTML = '';
+
+        VILLAINS.forEach(v => {
+          const villainVotes = allVotes[v.id] || {};
+          const counts = {};
+
+          Object.values(villainVotes).forEach(entry => {
+            if (!entry || !entry.candidateDisplay) return;
+            const cKey = normalizeName(entry.candidateDisplay);
+            if (!counts[cKey]) {
+              counts[cKey] = { display: entry.candidateDisplay, count: 0 };
+            }
+            counts[cKey].count += 1;
+          });
+
+          const sorted = Object.values(counts).sort((a, b) => b.count - a.count);
+          let winnerText = 'Aucun vote pour le moment';
+          let detailsText = 'Sois le premier à voter !';
+
+          if (sorted.length > 0) {
+            const maxVotes = sorted[0].count;
+            const topCandidates = sorted.filter(c => c.count === maxVotes);
+            winnerText = topCandidates.map(c => c.display).join(' & ');
+            const voteLabel = maxVotes > 1 ? 'votes' : 'vote';
+            winnerText += ` (${maxVotes} ${voteLabel})`;
+
+            detailsText = 'Classement complet : ' + sorted.map(c => `${c.display} (${c.count})`).join(', ');
+          }
+
+          const row = document.createElement('div');
+          row.className = 'result-card';
+          row.innerHTML = `
+            <div class="villain-avatar" style="width:64px;height:64px;flex-shrink:0;">${v.svg}</div>
+            <div class="result-info">
+              <div class="result-villain">${v.name} — ${v.universe}</div>
+              <div class="result-winner">${winnerText}</div>
+              <div class="result-details">${detailsText}</div>
+            </div>
+          `;
+          container.appendChild(row);
+        });
+      } catch (err) {
+        container.innerHTML = '<div class="alert error" style="display:block;">Impossible de charger les votes. Vérifie ta connexion ou les règles Firebase.</div>';
+      }
+    }
+
+    renderHome();
+  </script>
+</body>
+</html>
