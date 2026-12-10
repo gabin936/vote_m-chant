@@ -153,7 +153,8 @@
       color: #e2e8f0;
     }
 
-    input[type="text"] {
+    input[type="text"],
+    input[type="password"] {
       width: 100%;
       padding: 13px 15px;
       border-radius: 10px;
@@ -165,7 +166,8 @@
       transition: border-color 0.2s;
     }
 
-    input[type="text"]:focus {
+    input[type="text"]:focus,
+    input[type="password"]:focus {
       border-color: var(--gold);
     }
 
@@ -224,6 +226,28 @@
     }
     .btn-results:hover {
       background: linear-gradient(135deg, #f59e0b, #d97706);
+    }
+
+    .btn-admin {
+      background: transparent;
+      border: 1px dashed var(--border);
+      color: var(--muted);
+      font-size: 0.9rem;
+      padding: 11px 16px;
+      margin-top: 14px;
+    }
+    .btn-admin:hover {
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .btn-danger {
+      background: #b91c1c;
+      color: #fff;
+      margin-top: 12px;
+    }
+    .btn-danger:hover:not(:disabled) {
+      background: #dc2626;
     }
 
     .alert {
@@ -297,6 +321,13 @@
       font-weight: 700;
       margin-bottom: 12px;
     }
+
+    #admin-actions {
+      display: none;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
   </style>
 </head>
 <body>
@@ -313,6 +344,10 @@
 
       <button class="btn btn-results" onclick="openResults()">
         🏆 Voir les votes
+      </button>
+
+      <button type="button" class="btn btn-admin" onclick="openAdmin()">
+        🔐 Admin
       </button>
     </div>
 
@@ -376,10 +411,47 @@
         ← Retour à l'accueil
       </button>
     </div>
+
+    <!-- VUE 4 : ADMIN -->
+    <div id="view-admin" class="panel">
+      <div class="panel-header">
+        <div>
+          <h2>🔐 Espace Admin</h2>
+          <p style="color: var(--muted); font-size: 0.9rem;">Gestion et réinitialisation des votes</p>
+        </div>
+      </div>
+
+      <div id="admin-alert" class="alert"></div>
+
+      <form id="admin-login-form" onsubmit="verifyAdminPassword(event)">
+        <div class="form-group">
+          <label for="admin-password">Mot de passe admin :</label>
+          <input type="password" id="admin-password" placeholder="Entre le mot de passe" required autocomplete="off" />
+        </div>
+
+        <button type="submit" class="btn btn-primary">
+          🔓 Débloquer les options admin
+        </button>
+      </form>
+
+      <div id="admin-actions">
+        <p style="color: #fca5a5; font-size: 0.92rem; margin-bottom: 10px;">
+          ⚠️ Cette action supprimera définitivement tous les votes enregistrés pour tous les méchants.
+        </p>
+        <button type="button" class="btn btn-danger" id="reset-votes-btn" onclick="resetAllVotes()">
+          🗑️ Réinitialiser tous les votes
+        </button>
+      </div>
+
+      <button type="button" class="btn btn-outline" onclick="goHome()">
+        ← Retour à l'accueil
+      </button>
+    </div>
   </div>
 
   <script>
     const FIREBASE_URL = "https://vote-soiree-default-rtdb.europe-west1.firebasedatabase.app";
+    const ADMIN_PASSWORD = "Gabin2810";
 
     const VILLAINS = [
       {
@@ -479,6 +551,13 @@
       if (!res.ok) throw new Error("Impossible d'enregistrer le vote.");
     }
 
+    async function deleteAllVotes() {
+      const res = await fetch(`${FIREBASE_URL}/votes.json`, {
+        method: 'DELETE'
+      });
+      if (!res.ok) throw new Error("Impossible de supprimer les votes.");
+    }
+
     function renderHome() {
       const grid = document.getElementById('villains-list');
       grid.innerHTML = '';
@@ -499,6 +578,7 @@
       document.getElementById('view-home').style.display = viewId === 'view-home' ? 'block' : 'none';
       document.getElementById('view-vote').classList.toggle('active', viewId === 'view-vote');
       document.getElementById('view-results').classList.toggle('active', viewId === 'view-results');
+      document.getElementById('view-admin').classList.toggle('active', viewId === 'view-admin');
     }
 
     function goHome() {
@@ -542,6 +622,59 @@
       const el = document.getElementById('vote-alert');
       el.className = 'alert';
       el.textContent = '';
+    }
+
+    function showAdminAlert(msg, type) {
+      const el = document.getElementById('admin-alert');
+      el.textContent = msg;
+      el.className = `alert ${type}`;
+    }
+
+    function hideAdminAlert() {
+      const el = document.getElementById('admin-alert');
+      el.className = 'alert';
+      el.textContent = '';
+    }
+
+    function openAdmin() {
+      document.getElementById('admin-password').value = '';
+      document.getElementById('admin-actions').style.display = 'none';
+      document.getElementById('admin-login-form').style.display = 'block';
+      hideAdminAlert();
+      showView('view-admin');
+    }
+
+    function verifyAdminPassword(e) {
+      e.preventDefault();
+      const inputPass = document.getElementById('admin-password').value;
+      if (inputPass === ADMIN_PASSWORD) {
+        hideAdminAlert();
+        document.getElementById('admin-login-form').style.display = 'none';
+        document.getElementById('admin-actions').style.display = 'block';
+        showAdminAlert('Accès admin autorisé.', 'success');
+      } else {
+        showAdminAlert('Mot de passe incorrect.', 'error');
+      }
+    }
+
+    async function resetAllVotes() {
+      const confirmed = confirm("Es-tu sûr de vouloir supprimer TOUS les votes de tous les méchants ?");
+      if (!confirmed) return;
+
+      const btn = document.getElementById('reset-votes-btn');
+      btn.disabled = true;
+      const oldText = btn.textContent;
+      btn.textContent = '⏳ Suppression en cours...';
+
+      try {
+        await deleteAllVotes();
+        showAdminAlert('Tous les votes ont bien été réinitialisés à zéro !', 'success');
+      } catch (err) {
+        showAdminAlert("Erreur lors de la réinitialisation. Vérifie ta connexion ou les règles Firebase.", 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldText;
+      }
     }
 
     async function submitVote(e) {
