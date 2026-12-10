@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Élection des Grands Méchants</title>
+  <title>Qui sont les traîtres parmi nous ?</title>
   <style>
     :root {
       --bg: #0d0f17;
@@ -335,7 +335,7 @@
 
   <div class="container">
     <header>
-      <h1>Qui incarne le mieux chaque méchant ?</h1>
+      <h1>Qui sont les traîtres parmi nous ?</h1>
       <p>Bonjour à tous, il est l'heure ! J'espère que vous avez réussi à démasquer vos vilains : cliquez sur le vilain de votre table et choisissez votre cible.</p>
     </header>
 
@@ -592,7 +592,7 @@
 
       document.getElementById('vote-avatar').innerHTML = currentVillain.svg;
       document.getElementById('vote-title').textContent = currentVillain.name;
-      document.getElementById('vote-subtitle').textContent = `Qui mérite le titre de ${currentVillain.name} ?`;
+      document.getElementById('vote-subtitle').textContent = `Qui est le traître pour ${currentVillain.name} ?`;
       document.getElementById('voter-name').value = '';
       document.getElementById('candidate-name').value = '';
       document.getElementById('candidate-label').textContent = '2. Pour qui veux-tu voter ?';
