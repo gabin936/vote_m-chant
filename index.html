@@ -596,6 +596,7 @@
       document.getElementById('candidate-name').value = '';
       document.getElementById('candidate-label').textContent = '2. Pour qui veux-tu voter ?';
       document.getElementById('submit-btn').textContent = '✅ Valider mon vote';
+      document.getElementById('submit-btn').disabled = false;
       document.getElementById('mode-indicator').style.display = 'none';
       document.getElementById('toggle-change-btn').style.display = 'inline-flex';
       hideAlert();
@@ -608,6 +609,7 @@
       document.getElementById('mode-indicator').style.display = 'block';
       document.getElementById('candidate-label').textContent = '2. Nouveau nom pour qui tu veux voter (remplacera l’ancien) :';
       document.getElementById('submit-btn').textContent = '🔄 Remplacer mon ancien vote';
+      document.getElementById('submit-btn').disabled = false;
       document.getElementById('toggle-change-btn').style.display = 'none';
       showAlert('Entre ton prénom exact et le nouveau nom choisi pour remplacer ton vote précédent.', 'info');
     }
@@ -710,10 +712,10 @@
           }
         } else {
           if (existingVote) {
-            showAlert(`Tu as déjà voté pour "${existingVote.candidateDisplay}". Clique sur "Je veux changer mon vote" ci-dessous si tu veux le modifier.`, 'error');
+            showAlert(`Le prénom "${voterDisplay}" a déjà voté pour "${existingVote.candidateDisplay}". Clique sur "Je veux changer mon vote" ci-dessous si tu veux le modifier.`, 'error');
           } else {
             await saveSingleVote(currentVillain.id, voterKey, { voterDisplay, candidateDisplay });
-            showAlert(`Merci ${voterDisplay} ! Ton vote pour ${candidateDisplay} a bien été enregistré.`, 'success');
+            showAlert(`Merci ${voterDisplay} ! Ton vote pour ${candidateDisplay} est enregistré. Ce prénom ne peut plus revoter pour ce méchant (sauf modification).`, 'success');
             document.getElementById('candidate-name').value = '';
           }
         }
