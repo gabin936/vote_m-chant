@@ -205,7 +205,7 @@
       color: #fff;
       margin-top: 10px;
     }
-    .btn-secondary:hover { background: #333e5e; }
+    .btn-secondary:hover:not(:disabled) { background: #333e5e; }
 
     .btn-outline {
       background: transparent;
@@ -245,10 +245,16 @@
     .btn-danger {
       background: #b91c1c;
       color: #fff;
-      margin-top: 12px;
     }
     .btn-danger:hover:not(:disabled) {
       background: #dc2626;
+    }
+
+    .admin-buttons-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
     }
 
     .alert {
@@ -328,6 +334,57 @@
       margin-top: 16px;
       padding-top: 16px;
       border-top: 1px solid var(--border);
+    }
+
+    #admin-votes-detail {
+      margin-top: 20px;
+      display: none;
+    }
+
+    .detail-group {
+      background: #10131e;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .detail-group-title {
+      font-weight: 700;
+      color: var(--gold);
+      margin-bottom: 10px;
+      font-size: 1rem;
+    }
+
+    .vote-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #171b29;
+      margin-bottom: 8px;
+      font-size: 0.92rem;
+    }
+
+    .vote-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .btn-delete-one {
+      width: auto;
+      padding: 6px 12px;
+      font-size: 0.82rem;
+      background: #7f1d1d;
+      color: #fecaca;
+      border-radius: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn-delete-one:hover:not(:disabled) {
+      background: #dc2626;
+      color: #fff;
     }
   </style>
 </head>
@@ -418,7 +475,7 @@
       <div class="panel-header">
         <div>
           <h2>🔐 Espace Admin</h2>
-          <p style="color: var(--muted); font-size: 0.9rem;">Gestion et réinitialisation des votes</p>
+          <p style="color: var(--muted); font-size: 0.9rem;">Gestion, détail et réinitialisation des votes</p>
         </div>
       </div>
 
@@ -436,12 +493,19 @@
       </form>
 
       <div id="admin-actions">
-        <p style="color: #fca5a5; font-size: 0.92rem; margin-bottom: 10px;">
-          ⚠️ Cette action supprimera définitivement tous les votes enregistrés pour tous les méchants.
+        <p style="color: #fca5a5; font-size: 0.92rem; margin-bottom: 6px;">
+          ⚠️ La réinitialisation supprime définitivement tous les votes. Vous pouvez aussi consulter et supprimer un vote précis.
         </p>
-        <button type="button" class="btn btn-danger" id="reset-votes-btn" onclick="resetAllVotes()">
-          🗑️ Réinitialiser tous les votes
-        </button>
+        <div class="admin-buttons-row">
+          <button type="button" class="btn btn-secondary" id="detail-votes-btn" style="margin-top:0;" onclick="loadVotesDetail()">
+            📋 Voir le détail des votes
+          </button>
+          <button type="button" class="btn btn-danger" id="reset-votes-btn" onclick="resetAllVotes()">
+            🗑️ Réinitialiser tous les votes
+          </button>
+        </div>
+
+        <div id="admin-votes-detail"></div>
       </div>
 
       <button type="button" class="btn btn-outline" onclick="goHome()">
@@ -531,6 +595,14 @@
       return clean.charAt(0).toUpperCase() + clean.slice(1);
     }
 
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
     async function fetchAllVotes() {
       const res = await fetch(`${FIREBASE_URL}/votes.json`);
       if (!res.ok) throw new Error("Erreur de connexion à la base de données.");
@@ -550,6 +622,13 @@
         body: JSON.stringify(payload)
       });
       if (!res.ok) throw new Error("Impossible d'enregistrer le vote.");
+    }
+
+    async function deleteSingleVote(villainId, voterKey) {
+      const res = await fetch(`${FIREBASE_URL}/votes/${villainId}/${voterKey}.json`, {
+        method: 'DELETE'
+      });
+      if (!res.ok) throw new Error("Impossible de supprimer ce vote.");
     }
 
     async function deleteAllVotes() {
@@ -642,6 +721,8 @@
     function openAdmin() {
       document.getElementById('admin-password').value = '';
       document.getElementById('admin-actions').style.display = 'none';
+      document.getElementById('admin-votes-detail').style.display = 'none';
+      document.getElementById('admin-votes-detail').innerHTML = '';
       document.getElementById('admin-login-form').style.display = 'block';
       hideAdminAlert();
       showView('view-admin');
@@ -660,6 +741,70 @@
       }
     }
 
+    async function loadVotesDetail() {
+      const detailBox = document.getElementById('admin-votes-detail');
+      detailBox.style.display = 'block';
+      detailBox.innerHTML = '<p style="text-align:center; color: var(--muted); padding: 14px;">⏳ Chargement du détail des votes...</p>';
+
+      try {
+        const allVotes = await fetchAllVotes();
+        detailBox.innerHTML = '';
+        let totalCount = 0;
+
+        VILLAINS.forEach(v => {
+          const villainVotes = allVotes[v.id] || {};
+          const entries = Object.entries(villainVotes).filter(([, entry]) => entry && entry.candidateDisplay);
+          totalCount += entries.length;
+
+          const group = document.createElement('div');
+          group.className = 'detail-group';
+
+          let itemsHtml = '';
+          if (entries.length === 0) {
+            itemsHtml = '<p style="color: var(--muted); font-size: 0.88rem;">Aucun vote enregistré.</p>';
+          } else {
+            itemsHtml = entries.map(([voterKey, entry]) => {
+              const voterLabel = escapeHtml(entry.voterDisplay || voterKey);
+              const candidateLabel = escapeHtml(entry.candidateDisplay);
+              return `
+                <div class="vote-item">
+                  <span><strong>${voterLabel}</strong> → ${candidateLabel}</span>
+                  <button type="button" class="btn btn-delete-one" onclick="deleteOneVote('${v.id}', '${voterKey.replace(/'/g, "\\'")}', '${voterLabel.replace(/'/g, "\\'")}')">
+                    Supprimer
+                  </button>
+                </div>
+              `;
+            }).join('');
+          }
+
+          group.innerHTML = `
+            <div class="detail-group-title">${escapeHtml(v.name)} (${entries.length})</div>
+            ${itemsHtml}
+          `;
+          detailBox.appendChild(group);
+        });
+
+        if (totalCount === 0) {
+          showAdminAlert('Aucun vote dans la base pour le moment.', 'info');
+        }
+      } catch (err) {
+        detailBox.innerHTML = '<div class="alert error" style="display:block;">Erreur lors du chargement du détail des votes.</div>';
+      }
+    }
+
+    async function deleteOneVote(villainId, voterKey, voterLabel) {
+      const confirmed = confirm(`Supprimer le vote de "${voterLabel}" ?`);
+      if (!confirmed) return;
+
+      try {
+        await deleteSingleVote(villainId, voterKey);
+        showAdminAlert(`Le vote de "${voterLabel}" a bien été supprimé.`, 'success');
+        await loadVotesDetail();
+      } catch (err) {
+        showAdminAlert("Erreur lors de la suppression de ce vote.", 'error');
+      }
+    }
+
     async function resetAllVotes() {
       const confirmed = confirm("Es-tu sûr de vouloir supprimer TOUS les votes de tous les méchants ?");
       if (!confirmed) return;
@@ -672,6 +817,9 @@
       try {
         await deleteAllVotes();
         showAdminAlert('Tous les votes ont bien été réinitialisés à zéro !', 'success');
+        if (document.getElementById('admin-votes-detail').style.display === 'block') {
+          await loadVotesDetail();
+        }
       } catch (err) {
         showAdminAlert("Erreur lors de la réinitialisation. Vérifie ta connexion ou les règles Firebase.", 'error');
       } finally {
