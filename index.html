@@ -172,6 +172,11 @@
       border-color: var(--gold);
     }
 
+    input:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
     .btn {
       display: inline-flex;
       align-items: center;
@@ -188,7 +193,7 @@
     }
 
     .btn:disabled {
-      opacity: 0.6;
+      opacity: 0.55;
       cursor: not-allowed;
     }
 
@@ -206,6 +211,22 @@
       margin-top: 10px;
     }
     .btn-secondary:hover:not(:disabled) { background: #333e5e; }
+
+    .btn-warning {
+      background: linear-gradient(135deg, #d97706, #b45309);
+      color: #fff;
+    }
+    .btn-warning:hover:not(:disabled) {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+    }
+
+    .btn-success {
+      background: linear-gradient(135deg, #059669, #047857);
+      color: #fff;
+    }
+    .btn-success:hover:not(:disabled) {
+      background: linear-gradient(135deg, #10b981, #059669);
+    }
 
     .btn-outline {
       background: transparent;
@@ -252,9 +273,30 @@
 
     .admin-buttons-row {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
       gap: 12px;
       margin-top: 12px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+    .status-pill.open {
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid #10b981;
+      color: #6ee7b7;
+    }
+    .status-pill.locked {
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid #ef4444;
+      color: #fca5a5;
     }
 
     .alert {
@@ -262,6 +304,7 @@
       border-radius: 10px;
       margin-bottom: 18px;
       font-size: 0.93rem;
+      line-height: 1.45;
       display: none;
     }
     .alert.success {
@@ -398,6 +441,11 @@
 
     <!-- VUE 1 : ACCUEIL -->
     <div id="view-home">
+      <div id="home-locked-banner" class="alert error" style="display:none;">
+        🔒 <strong>Les votes sont désormais terminés et bloqués par l'organisateur !</strong><br>
+        Plus personne ne peut voter ou modifier son vote. Clique sur « 🏆 Voir les votes » ci-dessous pour découvrir les résultats.
+      </div>
+
       <div class="villains-grid" id="villains-list"></div>
 
       <button class="btn btn-results" onclick="openResults()">
@@ -417,6 +465,11 @@
           <h2 id="vote-title">Voter pour...</h2>
           <p id="vote-subtitle" style="color: var(--muted); font-size: 0.9rem;"></p>
         </div>
+      </div>
+
+      <div id="vote-locked-banner" class="alert error" style="display:none;">
+        🔒 <strong>Les votes sont bloqués par l'organisateur !</strong><br>
+        Il n'est plus possible de voter ou de modifier son vote.
       </div>
 
       <div id="mode-indicator" style="display:none;">
@@ -475,7 +528,7 @@
       <div class="panel-header">
         <div>
           <h2>🔐 Espace Admin</h2>
-          <p style="color: var(--muted); font-size: 0.9rem;">Gestion, détail et réinitialisation des votes</p>
+          <p style="color: var(--muted); font-size: 0.9rem;">Contrôle des votes, détail et réinitialisation</p>
         </div>
       </div>
 
@@ -493,10 +546,16 @@
       </form>
 
       <div id="admin-actions">
-        <p style="color: #fca5a5; font-size: 0.92rem; margin-bottom: 6px;">
-          ⚠️ La réinitialisation supprime définitivement tous les votes. Vous pouvez aussi consulter et supprimer un vote précis.
+        <div id="admin-lock-status" class="status-pill open">🟢 Votes actuellement ouverts</div>
+
+        <p style="color: #cbd5e1; font-size: 0.92rem; margin-bottom: 8px;">
+          Tu peux bloquer les votes à la fin du temps imparti, consulter chaque vote ou tout remettre à zéro :
         </p>
+
         <div class="admin-buttons-row">
+          <button type="button" class="btn btn-warning" id="toggle-lock-btn" onclick="toggleVotingLock()">
+            🔒 Bloquer les votes
+          </button>
           <button type="button" class="btn btn-secondary" id="detail-votes-btn" style="margin-top:0;" onclick="loadVotesDetail()">
             📋 Voir le détail des votes
           </button>
@@ -585,6 +644,7 @@
 
     let currentVillain = null;
     let isChangeMode = false;
+    let isVotingLocked = false;
 
     function normalizeName(str) {
       return str.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[.#$\[\]\/]/g, "_");
@@ -601,6 +661,77 @@
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
+    }
+
+    // Lecture et mise à jour de l'état de verrouillage dans Firebase
+    async function fetchLockStatus() {
+      try {
+        const res = await fetch(`${FIREBASE_URL}/votes_config/locked.json`);
+        if (!res.ok) return false;
+        const val = await res.json();
+        isVotingLocked = Boolean(val);
+        applyLockUI();
+        return isVotingLocked;
+      } catch {
+        return isVotingLocked;
+      }
+    }
+
+    async function setLockStatus(locked) {
+      const res = await fetch(`${FIREBASE_URL}/votes_config/locked.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Boolean(locked))
+      });
+      if (!res.ok) throw new Error("Impossible de mettre à jour le verrouillage.");
+      isVotingLocked = Boolean(locked);
+      applyLockUI();
+    }
+
+    function applyLockUI() {
+      const homeLockedBanner = document.getElementById('home-locked-banner');
+      const voteLockedBanner = document.getElementById('vote-locked-banner');
+      const voterInput = document.getElementById('voter-name');
+      const candidateInput = document.getElementById('candidate-name');
+      const submitBtn = document.getElementById('submit-btn');
+      const changeBtn = document.getElementById('toggle-change-btn');
+
+      const adminPill = document.getElementById('admin-lock-status');
+      const toggleLockBtn = document.getElementById('toggle-lock-btn');
+
+      if (isVotingLocked) {
+        homeLockedBanner.style.display = 'block';
+        voteLockedBanner.style.display = 'block';
+        voterInput.disabled = true;
+        candidateInput.disabled = true;
+        submitBtn.disabled = true;
+        changeBtn.disabled = true;
+
+        if (adminPill) {
+          adminPill.className = 'status-pill locked';
+          adminPill.textContent = '🔴 Votes actuellement bloqués';
+        }
+        if (toggleLockBtn) {
+          toggleLockBtn.className = 'btn btn-success';
+          toggleLockBtn.textContent = '🔓 Rouvrir les votes';
+        }
+      } else {
+        homeLockedBanner.style.display = 'none';
+        voteLockedBanner.style.display = 'none';
+        voterInput.disabled = false;
+        candidateInput.disabled = false;
+        submitBtn.disabled = false;
+        changeBtn.disabled = false;
+
+        if (adminPill) {
+          adminPill.className = 'status-pill open';
+          adminPill.textContent = '🟢 Votes actuellement ouverts';
+        }
+        if (toggleLockBtn) {
+          toggleLockBtn.className = 'btn btn-warning';
+          toggleLockBtn.textContent = '🔒 Bloquer les votes';
+        }
+      }
     }
 
     async function fetchAllVotes() {
@@ -661,11 +792,12 @@
       document.getElementById('view-admin').classList.toggle('active', viewId === 'view-admin');
     }
 
-    function goHome() {
+    async function goHome() {
       showView('view-home');
+      await fetchLockStatus();
     }
 
-    function openVote(villainId) {
+    async function openVote(villainId) {
       currentVillain = VILLAINS.find(v => v.id === villainId);
       isChangeMode = false;
 
@@ -676,15 +808,16 @@
       document.getElementById('candidate-name').value = '';
       document.getElementById('candidate-label').textContent = '2. Pour qui veux-tu voter ?';
       document.getElementById('submit-btn').textContent = '✅ Valider mon vote';
-      document.getElementById('submit-btn').disabled = false;
       document.getElementById('mode-indicator').style.display = 'none';
       document.getElementById('toggle-change-btn').style.display = 'inline-flex';
       hideAlert();
 
       showView('view-vote');
+      await fetchLockStatus();
     }
 
     function enableChangeMode() {
+      if (isVotingLocked) return;
       isChangeMode = true;
       document.getElementById('mode-indicator').style.display = 'block';
       document.getElementById('candidate-label').textContent = '2. Nouveau nom pour qui tu veux voter (remplacera l’ancien) :';
@@ -718,7 +851,7 @@
       el.textContent = '';
     }
 
-    function openAdmin() {
+    async function openAdmin() {
       document.getElementById('admin-password').value = '';
       document.getElementById('admin-actions').style.display = 'none';
       document.getElementById('admin-votes-detail').style.display = 'none';
@@ -726,6 +859,7 @@
       document.getElementById('admin-login-form').style.display = 'block';
       hideAdminAlert();
       showView('view-admin');
+      await fetchLockStatus();
     }
 
     function verifyAdminPassword(e) {
@@ -735,9 +869,29 @@
         hideAdminAlert();
         document.getElementById('admin-login-form').style.display = 'none';
         document.getElementById('admin-actions').style.display = 'block';
+        applyLockUI();
         showAdminAlert('Accès admin autorisé.', 'success');
       } else {
         showAdminAlert('Mot de passe incorrect.', 'error');
+      }
+    }
+
+    async function toggleVotingLock() {
+      const btn = document.getElementById('toggle-lock-btn');
+      btn.disabled = true;
+      const targetState = !isVotingLocked;
+
+      try {
+        await setLockStatus(targetState);
+        if (targetState) {
+          showAdminAlert('🔒 Les votes sont maintenant BLOQUÉS : plus personne ne peut voter.', 'success');
+        } else {
+          showAdminAlert('🔓 Les votes sont à nouveau OUVERTS.', 'success');
+        }
+      } catch (err) {
+        showAdminAlert("Erreur lors du changement d'état des votes.", 'error');
+      } finally {
+        btn.disabled = false;
       }
     }
 
@@ -845,9 +999,16 @@
 
       submitBtn.disabled = true;
       const originalBtnText = submitBtn.textContent;
-      submitBtn.textContent = '⏳ Enregistrement...';
+      submitBtn.textContent = '⏳ Vérification...';
 
       try {
+        // Vérifie en temps réel sur Firebase si les votes viennent d'être bloqués
+        const lockedNow = await fetchLockStatus();
+        if (lockedNow) {
+          showAlert('🔒 Les votes sont bloqués : il n’est plus possible de voter ou de modifier son vote.', 'error');
+          return;
+        }
+
         const existingVote = await fetchSingleVote(currentVillain.id, voterKey);
 
         if (isChangeMode) {
@@ -871,7 +1032,9 @@
       } catch (err) {
         showAlert("Erreur réseau : vérifie ta connexion internet ou les règles Firebase.", 'error');
       } finally {
-        submitBtn.disabled = false;
+        if (!isVotingLocked) {
+          submitBtn.disabled = false;
+        }
         submitBtn.textContent = originalBtnText;
       }
     }
@@ -930,6 +1093,7 @@
     }
 
     renderHome();
+    fetchLockStatus();
   </script>
 </body>
 </html>
